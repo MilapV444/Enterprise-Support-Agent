@@ -106,6 +106,18 @@ def test_only_masked_text_without_personal_data_leaves_for_jev():
     assert jev.sent[-1][0] == {"message": "Card <CARD>, SSN <SSN>, <EMAIL>, <PHONE>"}
 
 
+@pytest.mark.parametrize("phone", ["+1 415 555 0100", "(415) 555-0100", "415.555.0100", "call 415-555-0100."])
+def test_phones_are_masked(phone):
+    assert "<PHONE>" in mask(phone).text
+
+
+@pytest.mark.parametrize("text", ["effective update on `2026-09-15`.", "2026-09-15 12:00 UTC", "15.09.2026",
+                                  "v1.14.0", "within 30 calendar days", "Ticket ID: `TCK-2026-71204`",
+                                  "VAT number `DE999999999`"])
+def test_dates_versions_and_identifiers_are_not_phones(text):
+    assert mask(text).text == text
+
+
 def test_guards_need_a_confident_yes_and_fail_safe():
     def guard(answer=None, down=False):
         engine = DecisionEngine(FakeJev({"confirmed": answer} if answer else {}, down=down))

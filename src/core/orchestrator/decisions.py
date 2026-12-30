@@ -54,7 +54,9 @@ PII = {
     "EMAIL": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
     "CARD": re.compile(r"\b(?:\d[ -]?){13,19}\b"),
     "SSN": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
-    "PHONE": re.compile(r"\+?\d[\d ().-]{7,}\d"),
+    # 9-15 digits standing alone, as safety.pii.tokens: not an ISO date (2026-09-15) and not the digits of an
+    # identifier (TCK-2026-71204, DE999999999)
+    "PHONE": re.compile(r"(?<![\w.-])(?!\d{4}-\d{2}-\d{2})\+?\(?\d(?:[ ().-]{0,2}\d){8,14}(?!\d)"),
 }
 NUMBERS = re.compile(r"[\d$€£¥%]")
 
