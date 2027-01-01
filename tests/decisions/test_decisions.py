@@ -249,11 +249,20 @@ def test_triage_sees_the_whole_thread_not_only_the_last_line():
     assert "forgot the password" in sent and "what is the process" in sent and "invoices" not in sent
 
 
+@pytest.mark.parametrize("noul, asked", [(0.6, False), (0.86, True)])
+def test_only_a_confident_missing_detail_asks_the_customer(noul, asked):
+    """'What is the status of my servers?' scored just over 0.5 and was asked for an account number."""
+    answers = {**triage_answers("GENERAL_INQUIRY"),
+               "missing_details": parse_answer({"type": "noul", "noul": noul})}
+    assert triage(DecisionEngine(FakeJev(answers)), {"message": Masked("x")})["missing_params"] is asked
+
+
 def test_what_can_be_looked_up_is_not_a_missing_detail():
     """SWEEP-05 (register W42): 'Is the VPN gateway in eu-central having problems?' was asked 'which gateway?'
     before any status lookup. Measured on Jev (KNOWLEDGE-d5cb415b): with this wording both status questions
     and 12 more golden questions go straight to the specialists; vague messages still get asked."""
-    lookups = ("service, region or component is having problems", "tickets, subscriptions or invoices")
+    lookups = ("service, region or component is having problems", "tickets, subscriptions or invoices",
+               "servers and apps", "account number or ticket id is never required")
     wording = TRIAGE_QUESTIONS["missing_details"]["instructions"]
     assert all(phrase in wording for phrase in lookups) and "not missing details" in wording
     prompts = []

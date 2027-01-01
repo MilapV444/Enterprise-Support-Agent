@@ -19,13 +19,15 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-QUESTIONS_VERSION = "2026-11-14.1"
+QUESTIONS_VERSION = "2027-01-01.1"
 INTENTS = {
-    "BILLING_INQUIRY": "Invoices, charges, payments or refunds",
+    "BILLING_INQUIRY": ("Invoices, charges, payments, refunds or credits, including what happens when a "
+                        "payment fails"),
     "TECHNICAL_OUTAGE": "Something is broken, failing or unavailable",
     "PASSWORD_RESET": "Cannot sign in or needs to reset a password",
     "SUBSCRIPTION_UPDATE": "Change, upgrade, downgrade or cancel a plan",
-    "GENERAL_INQUIRY": "A question about the product or how to use it",
+    "GENERAL_INQUIRY": ("A question about the product or how to use it, or whether the customer's own "
+                        "servers and apps are running, stopped, up or down"),
 }
 SEVERITY = ["Low: a question or minor inconvenience", "Moderate: a feature is impaired",
             "Significant: important work is blocked for one user", "Severe: work is blocked for many users",
@@ -36,17 +38,21 @@ TRIAGE_QUESTIONS = {
                  "criteria": SEVERITY},
     "missing_details": {"type": "noul",
                         "instructions": ("Read the whole conversation, including short replies. Are details "
-                                         "still missing to match a help article? Account changes are not "
-                                         "performed here, so an email or ticket id is not required. Whether "
-                                         "a service, region or component is having problems, and the "
-                                         "customer's own tickets, subscriptions or invoices, can be looked "
-                                         "up, so asking about them is not missing details."),
+                                         "still missing to match a help article? An email, account number "
+                                         "or ticket id is never required: the customer's records come from "
+                                         "their sign-in. Whether a service, region or component is having "
+                                         "problems, the customer's own servers and apps (their status, and "
+                                         "starting, stopping, restarting or scaling them) and their own "
+                                         "tickets, subscriptions or invoices, can be looked up, so asking "
+                                         "about them is not missing details."),
                         "criteria": {"true": "The problem is still too vague to look up help",
                                      "false": "The issue is clear enough to answer from documentation"}},
 }
 TOOL_QUESTION = "Which tool is strictly required for the next diagnostic step?"
 NO_TOOL = "NONE_REQUIRED"
-THRESHOLDS = {"GUARD": 0.90, "TOOL_SELECTION": 0.80}  # ponytail: per-route YAML when calibration needs it
+# ponytail: per-route YAML when calibration needs it. MISSING_DETAILS measured 2027-01-01 (jev-latest): clear
+# questions score up to 0.60, vague ones from 0.86; at 0.5 a clear question was asked back on a coin flip
+THRESHOLDS = {"GUARD": 0.90, "TOOL_SELECTION": 0.80, "MISSING_DETAILS": 0.75}
 MAX_CHOICE_OPTIONS = 255
 
 # Interim masking until the token vault (SG-ADP-02) replaces it; the same patterns guard the egress barrier.

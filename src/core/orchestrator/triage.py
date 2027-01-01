@@ -11,6 +11,7 @@ import json
 from core.orchestrator.decisions import (
     INTENTS,
     SEVERITY,
+    THRESHOLDS,
     TRIAGE_QUESTIONS,
     Answer,
     JevUnavailable,
@@ -42,14 +43,18 @@ def triage(engine, masked_state, fallback=None):
     # Route on how sure we are of the intent; severity only sets acuity. A spread over severity levels
     # ("I forgot my password": Low or Significant?) is not doubt about what the customer wants.
     confidence = answers["intent"].confidence
-    if source == "fallback":
+    missing = answers["missing_details"]
+    vague = missing.value is True
+    if source == "fallback":  # its one confidence is not about the missing details: taken as said
         confidence = min(confidence, FALLBACK_MAX_CONFIDENCE)
+    else:
+        vague = vague and missing.confidence >= THRESHOLDS["MISSING_DETAILS"]
     if intent in SOP_INTENTS:
         acuity = 1 if severity >= 3 else 2
     else:
         acuity = 5 if severity >= 3 else 4
     return {"intent": intent, "acuity": acuity, "confidence": confidence,
-            "missing_params": answers["missing_details"].value is True, "sop_name": SOP_INTENTS.get(intent),
+            "missing_params": vague, "sop_name": SOP_INTENTS.get(intent),
             "rationale": f"{source}: {intent}, severity {SEVERITY[severity].split(':')[0]}"}
 
 
@@ -60,8 +65,9 @@ def llm_fallback(complete):
             "Classify the customer conversation. Short replies inherit earlier context. "
             "missing_details is false once the issue is clear enough to look up help "
             "(a named product plus a password or login problem is enough; whether a service, region or "
-            "component is having problems, and the customer's own tickets, subscriptions or invoices, can be "
-            "looked up). "
+            "component is having problems, the customer's own servers and apps (their status, and starting, "
+            "stopping, restarting or scaling them) and their own tickets, subscriptions or invoices, can be "
+            "looked up; an email, account number or ticket id is never required). "
             "Reply with JSON only: "
             '{"intent": one of ' + json.dumps(list(INTENTS))
             + ', "severity": index into ' + json.dumps(SEVERITY)
