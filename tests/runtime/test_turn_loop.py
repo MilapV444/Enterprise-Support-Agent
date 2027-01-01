@@ -1103,6 +1103,24 @@ def test_confirming_the_offer_runs_the_tool_once_and_the_reply_is_the_read_back(
     assert [a["action_id"] for a in done].count(number) == 1
 
 
+@pytest.mark.parametrize("hazard", [1.0, 0.5])        # the tool's result withheld, or its free text removed
+def test_a_change_whose_tool_result_screening_withholds_is_still_reported_as_done(stack, hazard):
+    connect = connector(DSN)
+    own = next(s for s in nimbus_services.services(connect, "t_us", "bob") if s["name"] == "payments-api-01")
+    action = "stop" if hazard == 1.0 else "start"                           # the second case undoes the first
+    psql(DB, "UPDATE nimbus_services SET settles_at = now() WHERE settles_at > now()")
+    number = nimbus_services.propose(connect, "t_us", "bob", "c-bob-held", f"held-{hazard}",
+                                     own["service_id"], action)
+    runner = loop(stack, World())
+    runner.s.desk = production.customer_actions(connect, Identity(connect),
+                                                Screener(lambda text: (hazard, ["S2"]), pattern_injection))
+    click = confirm_turn(number, "c-bob-held", signed_in("T1_VERIFIED", principal="bob"), principal="bob")
+    assert runner.run(click) == "done"
+    events = published(click)
+    assert next(data for kind, data in events if kind == "action_card")["service"] == "payments-api-01"
+    assert "payments-api-01 is" in next(data for kind, data in events if kind == "final")["text"]
+
+
 def test_someone_elses_offer_is_not_carried_out_and_a_guest_is_asked_to_sign_in(stack):
     bob = nimbus_services.services(connector(DSN), "t_us", "bob")[0]
     number = nimbus_services.propose(connector(DSN), "t_us", "bob", "c-bob-act", "k", bob["service_id"],

@@ -143,6 +143,17 @@ def service(connect, tenant_id, principal_id, service_id):
     return _json(row) if row else None
 
 
+def carried_out(connect, tenant_id, principal_id, action_id):
+    """A customer's action that was done -> (action, the service now). Read from the database, not from the
+    tool's result: screening may withhold that result after the change was made."""
+    with connect() as conn, conn.transaction():
+        context(conn, tenant_id)
+        action, service_id = conn.execute(
+            "SELECT action, service_id FROM service_actions WHERE tenant_id = %s AND principal_id = %s "
+            "AND id = %s AND status = 'done'", (tenant_id, principal_id, action_id)).fetchone()
+    return action, service(connect, tenant_id, principal_id, service_id)
+
+
 def activity(connect, tenant_id, principal_id=None, limit=20):
     """What was done on the customer's services (every customer's for principal_id=None), newest first."""
     with connect() as conn, conn.transaction():

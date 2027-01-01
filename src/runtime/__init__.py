@@ -632,7 +632,7 @@ class TurnLoop:
         try:
             if self.s.desk is None:
                 raise ToolFailure("SYSTEM_UNAVAILABLE", "no desk executor is configured")
-            done = self.s.desk.run(call).data
+            self.s.desk.run(call)
         except ToolFailure as failure:
             if failure.code in ("STEP_UP_REQUIRED", "AUTHENTICATION_EXPIRED"):
                 self.publish(turn, "action_card", nimbus_services.SIGN_IN_CARD)
@@ -643,14 +643,14 @@ class TurnLoop:
                         {"steps": {"service": {"offer": offer, "failure": failure.code}}})
             self.publish(turn, "final", disclose({"role": "assistant", "text": text}))
             return "not_done"
-        after = nimbus_services.service(self.s.connect, turn.tenant_id, turn.principal_id,
-                                        done["service"]["service_id"])
-        self.publish(turn, "action_card", nimbus_services.done_card(done["action"], after))
+        action, after = nimbus_services.carried_out(self.s.connect, turn.tenant_id, turn.principal_id,
+                                                    nimbus_services.number_id(offer))
+        self.publish(turn, "action_card", nimbus_services.done_card(action, after))
         self.record(turn, "answer", "We changed your service at your request.", [],  # no digits: the why view
-                    {"steps": {"service": {"done": offer, "action": done["action"],
+                    {"steps": {"service": {"done": offer, "action": action,
                                            "status": after["status"]}}})
         self.publish(turn, "final", disclose({"role": "assistant",
-                                              "text": nimbus_services.done_reply(done["action"], after)}))
+                                              "text": nimbus_services.done_reply(action, after)}))
         return "done"
 
     def hand_off(self, turn, masked, reason, notice, triage, trace):
